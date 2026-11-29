@@ -1,5 +1,7 @@
 # Evidencia de verificación de la interfaz
 
+La integración con SQLite se completó el 29 de noviembre de 2026. Las secciones fechadas el 27 describen las pruebas previas con el servicio de ejemplo. Los resultados actuales se detallan al final.
+
 ## Salida de vehículos — 27 de noviembre de 2026
 
 Piero implementó el formulario de salida, el resumen de duración, modalidad e importe, y la actualización de vehículos presentes. Se usaron estadías en memoria y las clases de cobro del dominio de Vixo.
@@ -56,6 +58,25 @@ Se ejecutó `python -m pytest tests/test_interfaz.py -q -p no:cacheprovider`. El
 | Rango invertido, fecha inexistente y búsqueda sin resultados | Mensajes claros o tablas vacías con recaudación $0. |
 | Patentes vacías, inválidas y desconocidas en ingreso y salida | Se conservan las estadías existentes y se muestran errores. |
 
-## Pendientes de integración del equipo
+## Estado previo a la integración
 
 El servicio de dominio y los modelos ORM aún utilizan nombres diferentes para campos y modalidades. La aplicación de demostración arranca con datos en memoria. La persistencia al reiniciar, las transacciones reales, las consultas con SQLAlchemy y el procesamiento funcional de Jara se verificarán al compatibilizar esos módulos. El UML sigue pendiente de Vixo. Este informe recoge la evidencia de interfaz y se completará con los resultados de esas verificaciones del equipo.
+
+## Integración con SQLite — 29 de noviembre de 2026
+
+Se incorporó el cambio de Vixo que compatibiliza servicio y modelos y añade pruebas y UML. La aplicación inicia desde `main.py`, que crea el servicio real y llama a `iniciar_app`. El adaptador `ui/servicio_sqlite.py` convierte los nombres del ORM en los campos que necesitan las pantallas. Las estructuras compartidas se encuentran en `ui/datos.py`.
+
+Los historiales se leen mediante SQLAlchemy en `database/consultas.py`. Las funciones puras `filtrar_registros` y `resumir_recaudacion`, en `reports/consultas.py`, reciben todos los datos y criterios, sin modificar registros ni consultar la base. Utilizan `filter`, `map`, `reduce` y `lambda` en las consultas reales de la aplicación. Se corrigió la fecha del pago mensual para que se registre al contratar, independientemente del inicio de la vigencia.
+
+Se ejecutó `python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py -q -p no:cacheprovider`. El resultado fue **39 pruebas aprobadas**, incluyendo las 25 de Vixo, las 10 de interfaz y 4 nuevas de integración.
+
+| Verificación con SQLite | Resultado esperado y obtenido |
+| --- | --- |
+| Registro, búsqueda, ingreso y salida desde Tkinter | Contacto visible y 70 segundos cobrados como $60, con pago en el reporte. |
+| Reapertura mediante una conexión nueva al archivo | Vehículo, estadía y pago recuperados con los mismos importes. |
+| Contratación desde el formulario, superposición y salida después de vencer | Mensaje de rechazo al superponer, salida cubierta por $0 y un solo pago mensual. |
+| Fechas de ingreso y pago distintas | Historial y recaudación respetan la fecha correspondiente a cada registro. |
+| Pago mensual anterior al comienzo de la vigencia | Incluido en la recaudación de la fecha de contratación. |
+| Error al guardar el pago de una salida | Se revierte la salida y la estadía permanece activa, sin pago parcial. |
+
+Las pruebas SQLite usan archivos temporales y las verificaciones de dominio usan bases en memoria. El servicio de ejemplo se conserva para probar la interfaz independientemente de la persistencia. Los tres comandos de ejecución documentados utilizan el servicio real.

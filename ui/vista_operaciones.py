@@ -6,7 +6,7 @@ from typing import Protocol
 
 from domain.modalidades import ResultadoCobro
 from domain.servicio_cobro import ReglaNegocioError
-from ui.servicio_ejemplo import (
+from ui.datos import (
     Vehiculo, EstadiaPresente, ResultadoIngreso, SuscripcionDeEjemplo,
     MODALIDADES_INGRESO, normalizar_patente,
 )

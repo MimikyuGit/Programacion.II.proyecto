@@ -2,7 +2,6 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 import traceback
 
-from ui.servicio_ejemplo import ServicioVehiculosDeEjemplo
 from ui.vista_consultas import VistaConsultas
 from ui.vista_operaciones import VentanaBusqueda
 
@@ -51,10 +50,19 @@ class Aplicacion:
         )
 
 
-def main():
+def iniciar_app(servicio, session_factory=None):
+    from database.conexion import SessionLocal
+    from ui.servicio_sqlite import ServicioInterfazSQLite
+
     ventana = tk.Tk()
-    Aplicacion(ventana, ServicioVehiculosDeEjemplo())
+    Aplicacion(ventana, ServicioInterfazSQLite(servicio, session_factory or SessionLocal))
     ventana.mainloop()
+
+
+def main():
+    from main import crear_servicio
+
+    iniciar_app(crear_servicio())
 
 
 if __name__ == "__main__":

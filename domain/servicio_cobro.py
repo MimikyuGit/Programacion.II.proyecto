@@ -114,6 +114,7 @@ class ServicioEstacionamiento:
         patente: str,
         fecha_inicio: datetime | None = None,
         *,
+        fecha_pago: datetime | None = None,
         modelo_vehiculo_cls=None,
         modelo_suscripcion_cls=None,
         modelo_pago_cls=None,
@@ -170,7 +171,7 @@ class ServicioEstacionamiento:
                 suscripcion_id=suscripcion.id,
                 modalidad="mensual",
                 importe=resultado.monto_total,
-                fecha=inicio,
+                fecha=fecha_pago or datetime.now(),
             )
             session.add(pago)
             session.flush()

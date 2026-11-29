@@ -25,7 +25,7 @@ Proyecto integrador desarrollado para la asignatura **Programación 2** — Depa
 
 ## Estado de la interfaz
 
-Las pantallas de operaciones, suscripción mensual, historial y recaudación funcionan con un servicio de prueba en memoria. Al cerrar se pierden los registros de la demostración. La integración con el servicio real, SQLite y el procesamiento funcional de Jara está pendiente de compatibilizar sus operaciones y modelos.
+Las pantallas de operaciones, suscripción mensual, historial y recaudación están conectadas al servicio de dominio y SQLite. Los registros se conservan en `database/estacionamiento.db` al cerrar. Las consultas y los reportes usan SQLAlchemy y funciones de procesamiento en `reports/consultas.py`.
 
 | Integrante | Distribución de tareas |
 | --- | --- |
@@ -43,17 +43,17 @@ Desde la raíz del repositorio, ejecuta:
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m ui.busqueda
+python main.py
 ```
 
-En la ventana de búsqueda, escribe una patente y haz clic en **Buscar** o presiona Enter. Esta versión usa datos de ejemplo.
+La primera ejecución crea una base vacía. Para reproducir el ejemplo, registra `ABCD12` con responsable `Ana Pérez` y teléfono `912345678`, y `EFGH34` con responsable `Luis Soto` y teléfono `922222222`. Puedes hacerlo desde el formulario de registro. Después busca una patente con **Buscar** o Enter.
 
-También puedes ejecutar `python -m ui.app`. La pestaña **Operaciones** permite buscar, registrar, ingresar y retirar vehículos. El botón **Suscripción mensual** abre su formulario. La barra vertical permite recorrer las operaciones en ventanas pequeñas.
+También puedes ejecutar `python -m ui.app` o `python -m ui.busqueda`. Los tres comandos abren la aplicación con SQLite. La pestaña **Operaciones** permite buscar, registrar, ingresar y retirar vehículos. El botón **Suscripción mensual** abre su formulario. La barra vertical permite recorrer las operaciones en ventanas pequeñas.
 
 | Patente | Resultado esperado |
 | :--- | :--- |
-| `ABCD12` | Muestra el Toyota Yaris. |
-| `EFGH34` | Muestra el Hyundai Accent. |
+| `ABCD12` | Muestra la patente, Ana Pérez y su teléfono, después de registrarla. |
+| `EFGH34` | Muestra la patente, Luis Soto y su teléfono, después de registrarla. |
 | `ZZZZ99` | Indica que no se encontró el vehículo. |
 | Campo vacío | Pide ingresar una patente. |
 
@@ -69,7 +69,7 @@ También puedes ejecutar `python -m ui.app`. La pestaña **Operaciones** permite
 2. Ingresa `EFGH34` con **Diaria**. Ambos vehículos deben aparecer en la tabla con sus respectivas modalidades.
 3. Intenta ingresar `ABCD12` de nuevo o usa `ZZZZ99`. La ventana avisa que el vehículo ya está dentro o que la patente no está registrada. La tabla conserva solo los ingresos aceptados.
 
-Los registros y los ingresos de esta demostración se guardan en memoria y se pierden al cerrar la aplicación.
+Los vehículos e ingresos se guardan en SQLite. Cierra y vuelve a ejecutar el programa para comprobar que se conservan.
 
 ### Probar la salida del estacionamiento
 
@@ -77,7 +77,7 @@ Los registros y los ingresos de esta demostración se guardan en memoria y se pi
 2. Repite con `EFGH34` en modalidad diaria. Las tarifas actuales del dominio son $30 por minuto iniciado y $12.000 por día iniciado, con una unidad mínima.
 3. Repite una salida o prueba una patente vacía, inválida o desconocida. Se muestra el aviso correspondiente y los vehículos presentes se conservan.
 
-La salida usa estadías simuladas en memoria y las clases de cobro de `domain/modalidades.py`. La integración del servicio completo con SQLite está pendiente.
+La salida usa el servicio de dominio y confirma la estadía y su pago en la misma transacción de SQLite. Las clases de `domain/modalidades.py` calculan el importe.
 
 ### Probar la suscripción mensual
 
@@ -87,7 +87,7 @@ La salida usa estadías simuladas en memoria y las clases de cobro de `domain/mo
 4. Registra la salida. El importe adicional es **$0** y el vehículo desaparece de la tabla.
 5. Intenta contratar otra suscripción superpuesta, usar una patente desconocida o una fecha incorrecta. La ventana muestra el error.
 
-Las suscripciones y sus pagos de contratación se guardan en memoria y aparecen en la consulta de pagos. La persistencia en SQLite queda pendiente de integración.
+Las suscripciones y sus pagos de contratación se guardan en SQLite y aparecen en la consulta de pagos. El pago usa la fecha de contratación. La salida de una estadía cubierta conserva el pago mensual original y se muestra con importe adicional $0.
 
 ### Consultar historiales y recaudación
 
@@ -107,18 +107,20 @@ Las suscripciones y sus pagos de contratación se guardan en memoria y aparecen 
 
 ### Verificar la interfaz
 
-Desde la raíz, con el entorno activado, ejecuta `python -m pytest tests/test_interfaz.py -q`. Estas pruebas necesitan una sesión gráfica con Tkinter disponible. Comprueban registro y búsqueda, ingreso y salida, suscripción, errores y filtros, actualización de tablas y recaudación mensual con el servicio de prueba. Los datos se generan dentro de cada prueba.
+Desde la raíz, con el entorno activado, ejecuta `python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py -q`. El último resultado fue 39 pruebas aprobadas. Las pruebas de interfaz necesitan una sesión gráfica con Tkinter disponible. Comprueban registro y búsqueda, ingreso y salida, suscripción, errores, filtros, persistencia al reabrir y reversión de una salida si falla su pago. Los datos se generan en memoria o en bases SQLite temporales.
 
-### Módulos de la interfaz y conexión pendiente
+### Módulos de la interfaz y conexión
 
 | Módulo | Responsabilidad |
 | --- | --- |
 | `ui/app.py` | Ventana principal, navegación y actualización de consultas. Recibe el servicio en `Aplicacion(ventana, servicio)`. |
 | `ui/vista_operaciones.py` | Formularios, tabla de presentes y mensajes de operaciones. |
 | `ui/vista_consultas.py` | Filtros y presentación de historiales y recaudación. |
-| `ui/servicio_ejemplo.py` | Datos y operaciones en memoria para desarrollar y probar las vistas. |
+| `ui/servicio_sqlite.py` | Conecta el servicio de dominio y las consultas SQLite con los datos mostrados en las vistas. |
+| `ui/datos.py` | Estructuras de datos compartidas por las vistas y los servicios de interfaz. |
+| `ui/servicio_ejemplo.py` | Datos en memoria usados por las pruebas de interfaz. |
 | `ui/busqueda.py` | Entrada compatible con el comando de ejecución anterior. |
 
-Para integrar el servicio real, este debe ofrecer `buscar_vehiculo`, `registrar_vehiculo`, `registrar_ingreso`, `listar_presentes`, `registrar_salida` y `contratar_suscripcion_mensual`, además de `consultar_estadias`, `consultar_pagos` y `consultar_recaudacion`. Las tres consultas reciben `patente`, `desde`, `hasta` y `modalidad`. Las fechas de filtro son objetos `date` o `None`, y una modalidad vacía incluye todas.
+`main.py` crea el servicio real y lo pasa a `iniciar_app`. `ServicioInterfazSQLite` ofrece `buscar_vehiculo`, `registrar_vehiculo`, `registrar_ingreso`, `listar_presentes`, `registrar_salida` y `contratar_suscripcion_mensual`, además de `consultar_estadias`, `consultar_pagos` y `consultar_recaudacion`. Las tres consultas reciben `patente`, `desde`, `hasta` y `modalidad`. Las fechas de filtro son objetos `date` o `None`, y una modalidad vacía incluye todas. `database/consultas.py` obtiene los registros mediante el ORM, y `reports/consultas.py` los filtra y calcula los totales con funciones puras y uso real de `filter`, `map`, `reduce` y `lambda`.
 
 Las estadías devueltas exponen `patente`, `fecha_ingreso`, `fecha_salida`, `modalidad` y `monto_cobrado`. Los pagos exponen `patente`, `fecha_pago`, `modalidad` y `monto`. La recaudación devuelve un diccionario con `total` y `desglose`, cuyas claves son `Por minuto`, `Diaria` y `Mensual`. Los resultados del servicio de ejemplo muestran estos campos y se usan en las pruebas. Los errores esperados pueden comunicarse mediante `ValueError` o `ReglaNegocioError`.

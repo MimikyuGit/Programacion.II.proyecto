@@ -1,62 +1,20 @@
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import replace
 from datetime import date, datetime
-from typing import Protocol
 
 from domain.modalidades import CobroDiario, CobroMensual, CobroPorMinuto, ResultadoCobro
 
 
-@dataclass(frozen=True)
-class Vehiculo:
-    patente: str
-    nombre_responsable: str
-    telefono: str
-    marca: str = ""
-    modelo: str = ""
-
-
-@dataclass(frozen=True)
-class EstadiaPresente:
-    patente: str
-    modalidad: str
-    fecha_ingreso: datetime
-    fecha_salida: datetime | None = None
-    monto_cobrado: int | None = None
-
-
-class ResultadoIngreso(Protocol):
-    @property
-    def modalidad(self) -> str: ...
-
-
-@dataclass(frozen=True)
-class SuscripcionDeEjemplo:
-    patente: str
-    fecha_inicio: datetime
-    fecha_termino: datetime
-    monto_pagado: int
-
-
-@dataclass(frozen=True)
-class PagoDeEjemplo:
-    patente: str
-    fecha_pago: datetime
-    modalidad: str
-    monto: int
-
-
-MODALIDADES_INGRESO = {"minuto": "Por minuto", "diaria": "Diaria"}
+from ui.datos import (
+    Vehiculo, EstadiaPresente, ResultadoIngreso, SuscripcionDeEjemplo,
+    PagoDeEjemplo, MODALIDADES_INGRESO, normalizar_patente, etiqueta_modalidad,
+)
 
 
 VEHICULOS_DE_EJEMPLO = {
     "ABCD12": Vehiculo("ABCD12", "Responsable de ejemplo", "000000", "Toyota", "Yaris"),
     "EFGH34": Vehiculo("EFGH34", "Responsable de ejemplo", "000000", "Hyundai", "Accent"),
 }
-
-
-def normalizar_patente(patente: str) -> str:
-    return patente.strip().upper().replace("-", "").replace(" ", "")
 
 
 def validar_patente(patente: str) -> str:
@@ -168,6 +126,7 @@ class ServicioVehiculosDeEjemplo:
         resultado = modalidades[estadia.modalidad].calcular_cobro(
             estadia.fecha_ingreso, salida, cubierto_por_mensual=estadia.modalidad == "Mensual"
         )
+        resultado = replace(resultado, modalidad=etiqueta_modalidad(resultado.modalidad))
         cerrada = EstadiaPresente(
             patente, estadia.modalidad, estadia.fecha_ingreso, salida, resultado.monto_total
         )
