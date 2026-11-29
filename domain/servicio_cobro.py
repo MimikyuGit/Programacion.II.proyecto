@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Iterator
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from domain.modalidades import (
     CobroDiario,
@@ -32,7 +32,7 @@ class ServicioEstacionamiento:
         self._session_factory = session_factory
         self._modalidades: dict[str, ModalidadCobro] = {
             "minuto": CobroPorMinuto(tarifa_minuto),
-            "diaria": CobroDiario(tarifa_diaria),
+            "diario": CobroDiario(tarifa_diaria),
             "mensual": CobroMensual(tarifa_mensual),
         }
 
@@ -45,11 +45,11 @@ class ServicioEstacionamiento:
             raise ValueError("La modalidad debe indicarse como texto.")
         normalizada = clave.strip().lower()
         alias = {
-            "minuto": "minuto",
+            "minuto":     "minuto",
             "por minuto": "minuto",
-            "diaria": "diaria",
-            "diario": "diaria",
-            "mensual": "mensual",
+            "diaria":     "diario",
+            "diario":     "diario",
+            "mensual":    "mensual",
         }
         clave_final = alias.get(normalizada)
         if clave_final is None:
@@ -68,6 +68,9 @@ class ServicioEstacionamiento:
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # Registrar vehículo
+    # ------------------------------------------------------------------
     def registrar_vehiculo(
         self,
         patente: str,
@@ -92,16 +95,20 @@ class ServicioEstacionamiento:
                     f"Ya existe un vehículo registrado con la patente {vehiculo_dominio.patente}."
                 )
 
+            # Campos del modelo de BD: responsable / contacto
             nuevo = modelo_vehiculo_cls(
                 patente=vehiculo_dominio.patente,
-                nombre_responsable=vehiculo_dominio.nombre_responsable,
-                telefono=vehiculo_dominio.telefono,
+                responsable=vehiculo_dominio.nombre_responsable,
+                contacto=vehiculo_dominio.telefono,
             )
             session.add(nuevo)
             session.flush()
             session.refresh(nuevo)
             return nuevo
 
+    # ------------------------------------------------------------------
+    # Contratar suscripción mensual
+    # ------------------------------------------------------------------
     def contratar_suscripcion_mensual(
         self,
         patente: str,
@@ -137,7 +144,8 @@ class ServicioEstacionamiento:
                 .all()
             )
             for sub in suscripciones:
-                se_solapa = inicio < sub.fecha_termino and termino > sub.fecha_inicio
+                # Campos del modelo de BD: inicio / termino
+                se_solapa = inicio < sub.termino and termino > sub.inicio
                 if se_solapa:
                     raise ReglaNegocioError(
                         f"El vehículo {patente_limpia} ya tiene una suscripción mensual "
@@ -145,28 +153,33 @@ class ServicioEstacionamiento:
                     )
 
             resultado = self.modalidad_mensual.calcular_cobro(inicio, termino)
+
+            # Campos del modelo de BD: inicio / termino / monto_pagado
             suscripcion = modelo_suscripcion_cls(
                 vehiculo_id=vehiculo.id,
-                fecha_inicio=inicio,
-                fecha_termino=termino,
+                inicio=inicio,
+                termino=termino,
                 monto_pagado=resultado.monto_total,
             )
             session.add(suscripcion)
             session.flush()
 
+            # Campos del modelo de BD: importe / fecha (sin vehiculo_id)
             pago = modelo_pago_cls(
-                vehiculo_id=vehiculo.id,
                 estadia_id=None,
                 suscripcion_id=suscripcion.id,
-                modalidad="Mensual",
-                monto=resultado.monto_total,
-                fecha_pago=inicio,
+                modalidad="mensual",
+                importe=resultado.monto_total,
+                fecha=inicio,
             )
             session.add(pago)
             session.flush()
             session.refresh(suscripcion)
             return suscripcion
 
+    # ------------------------------------------------------------------
+    # Registrar ingreso
+    # ------------------------------------------------------------------
     def registrar_ingreso(
         self,
         patente: str,
@@ -196,11 +209,12 @@ class ServicioEstacionamiento:
             if vehiculo is None:
                 raise ReglaNegocioError(f"No existe vehículo registrado con patente {patente_limpia}.")
 
+            # Campo del modelo de BD: salida (antes fecha_salida)
             estadia_activa = (
                 session.query(modelo_estadia_cls)
                 .filter(
                     modelo_estadia_cls.vehiculo_id == vehiculo.id,
-                    modelo_estadia_cls.fecha_salida.is_(None),
+                    modelo_estadia_cls.salida.is_(None),
                 )
                 .first()
             )
@@ -214,13 +228,14 @@ class ServicioEstacionamiento:
                 .filter(modelo_suscripcion_cls.vehiculo_id == vehiculo.id)
                 .all()
             )
+            # Campos del modelo de BD: inicio / termino
             tiene_mensual_vigente = any(
-                CobroMensual.esta_vigente(sub.fecha_inicio, sub.fecha_termino, ingreso)
+                CobroMensual.esta_vigente(sub.inicio, sub.termino, ingreso)
                 for sub in suscripciones
             )
 
             if tiene_mensual_vigente:
-                modalidad_aplicada = "Mensual"
+                modalidad_aplicada = "mensual"
                 cubierto_por_mensual = True
             else:
                 modalidad_obj = self.obtener_modalidad(modalidad_solicitada)
@@ -231,10 +246,11 @@ class ServicioEstacionamiento:
                 modalidad_aplicada = modalidad_obj.nombre
                 cubierto_por_mensual = False
 
+            # Campos del modelo de BD: ingreso / salida / cubierto_por_mensual / monto_cobrado
             estadia = modelo_estadia_cls(
                 vehiculo_id=vehiculo.id,
-                fecha_ingreso=ingreso,
-                fecha_salida=None,
+                ingreso=ingreso,
+                salida=None,
                 modalidad=modalidad_aplicada,
                 cubierto_por_mensual=cubierto_por_mensual,
                 monto_cobrado=None,
@@ -244,6 +260,9 @@ class ServicioEstacionamiento:
             session.refresh(estadia)
             return estadia
 
+    # ------------------------------------------------------------------
+    # Registrar salida
+    # ------------------------------------------------------------------
     def registrar_salida(
         self,
         patente: str,
@@ -272,11 +291,12 @@ class ServicioEstacionamiento:
             if vehiculo is None:
                 raise ReglaNegocioError(f"No existe vehículo registrado con patente {patente_limpia}.")
 
+            # Campo del modelo de BD: salida (antes fecha_salida)
             estadia = (
                 session.query(modelo_estadia_cls)
                 .filter(
                     modelo_estadia_cls.vehiculo_id == vehiculo.id,
-                    modelo_estadia_cls.fecha_salida.is_(None),
+                    modelo_estadia_cls.salida.is_(None),
                 )
                 .first()
             )
@@ -285,28 +305,103 @@ class ServicioEstacionamiento:
                     f"El vehículo {patente_limpia} no tiene una estadía activa para registrar salida."
                 )
 
-            if salida < estadia.fecha_ingreso:
+            # Campo del modelo de BD: ingreso (antes fecha_ingreso)
+            if salida < estadia.ingreso:
                 raise ValueError("La fecha de salida no puede ser anterior a la fecha de ingreso.")
 
             modalidad_obj = self.obtener_modalidad(estadia.modalidad)
             resultado = modalidad_obj.calcular_cobro(
-                estadia.fecha_ingreso,
+                estadia.ingreso,
                 salida,
                 cubierto_por_mensual=bool(estadia.cubierto_por_mensual),
             )
 
-            estadia.fecha_salida = salida
+            # Campos del modelo de BD: salida / monto_cobrado
+            estadia.salida = salida
             estadia.monto_cobrado = resultado.monto_total
 
-            pago = modelo_pago_cls(
-                vehiculo_id=vehiculo.id,
-                estadia_id=estadia.id,
-                suscripcion_id=None,
-                modalidad=resultado.modalidad,
-                monto=resultado.monto_total,
-                fecha_pago=salida,
-            )
-            session.add(pago)
+            # Si la estadía es mensual cubierta, el cobro es $0:
+            # NO se crea un Pago porque el CHECK (importe > 0) lo rechazaría.
+            # El pago ya fue registrado al contratar la suscripción.
+            if resultado.monto_total > 0:
+                # Campos del modelo de BD: importe / fecha (sin vehiculo_id)
+                pago = modelo_pago_cls(
+                    estadia_id=estadia.id,
+                    suscripcion_id=None,
+                    modalidad=resultado.modalidad,
+                    importe=resultado.monto_total,
+                    fecha=salida,
+                )
+                session.add(pago)
+                session.flush()
+
+            # Sin este flush, la salida a $0 (mensual cubierta) se pierde en el refresh.
             session.flush()
             session.refresh(estadia)
             return estadia, resultado
+
+    # ------------------------------------------------------------------
+    # Consultas para la interfaz
+    # ------------------------------------------------------------------
+    def buscar_vehiculo(self, patente: str, *, modelo_vehiculo_cls=None):
+        """Devuelve el vehículo registrado con esa patente, o None si no existe."""
+        patente_limpia = Vehiculo(patente, "Temporal", "000000").patente
+        if modelo_vehiculo_cls is None:
+            from database.modelos import Vehiculo as ModeloVehiculo
+            modelo_vehiculo_cls = ModeloVehiculo
+
+        with self._transaccion() as session:
+            return (
+                session.query(modelo_vehiculo_cls)
+                .filter(modelo_vehiculo_cls.patente == patente_limpia)
+                .first()
+            )
+
+    def listar_presentes(self, *, modelo_estadia_cls=None) -> list:
+        """Estadías sin salida (vehículos presentes), con el vehículo ya cargado.
+
+        Ordenadas por ingreso, de la más antigua a la más reciente.
+        """
+        if modelo_estadia_cls is None:
+            from database.modelos import Estadia
+            modelo_estadia_cls = Estadia
+
+        with self._transaccion() as session:
+            return (
+                session.query(modelo_estadia_cls)
+                .options(joinedload(modelo_estadia_cls.vehiculo))
+                .filter(modelo_estadia_cls.salida.is_(None))
+                .order_by(modelo_estadia_cls.ingreso)
+                .all()
+            )
+
+    def obtener_suscripcion_vigente(
+        self,
+        patente: str,
+        fecha: datetime | None = None,
+        *,
+        modelo_vehiculo_cls=None,
+        modelo_suscripcion_cls=None,
+    ):
+        """Suscripción mensual vigente de la patente en `fecha` (por defecto ahora), o None."""
+        patente_limpia = Vehiculo(patente, "Temporal", "000000").patente
+        referencia = fecha or datetime.now()
+        if modelo_vehiculo_cls is None or modelo_suscripcion_cls is None:
+            from database.modelos import SuscripcionMensual, Vehiculo as ModeloVehiculo
+            modelo_vehiculo_cls = modelo_vehiculo_cls or ModeloVehiculo
+            modelo_suscripcion_cls = modelo_suscripcion_cls or SuscripcionMensual
+
+        with self._transaccion() as session:
+            return (
+                session.query(modelo_suscripcion_cls)
+                .join(
+                    modelo_vehiculo_cls,
+                    modelo_suscripcion_cls.vehiculo_id == modelo_vehiculo_cls.id,
+                )
+                .filter(
+                    modelo_vehiculo_cls.patente == patente_limpia,
+                    modelo_suscripcion_cls.inicio <= referencia,
+                    modelo_suscripcion_cls.termino > referencia,
+                )
+                .first()
+            )

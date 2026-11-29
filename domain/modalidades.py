@@ -62,7 +62,7 @@ class ModalidadCobro(ABC):
 
 class CobroPorMinuto(ModalidadCobro):
     def __init__(self, tarifa: int = 30) -> None:
-        super().__init__("Por minuto", tarifa)
+        super().__init__("minuto", tarifa)
 
     def calcular_cobro(
         self,
@@ -94,7 +94,7 @@ class CobroDiario(ModalidadCobro):
     SEGUNDOS_POR_DIA = 86400
 
     def __init__(self, tarifa: int = 12000) -> None:
-        super().__init__("Diaria", tarifa)
+        super().__init__("diario", tarifa)
 
     def calcular_cobro(
         self,
@@ -126,7 +126,7 @@ class CobroMensual(ModalidadCobro):
     DURACION_DIAS = 30
 
     def __init__(self, tarifa: int = 85000) -> None:
-        super().__init__("Mensual", tarifa)
+        super().__init__("mensual", tarifa)
 
     @classmethod
     def calcular_fecha_termino(cls, fecha_inicio: datetime) -> datetime:
