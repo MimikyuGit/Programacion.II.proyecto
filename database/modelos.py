@@ -1,5 +1,6 @@
 
 from sqlalchemy import (
+    Boolean,
     Column,
     Integer,
     String,
@@ -14,7 +15,7 @@ from sqlalchemy.orm import relationship
 
 from database.conexion import Base
 
-# modelo de auto 
+# modelo de auto
 
 class Vehiculo(Base):
     __tablename__ = "vehiculos"
@@ -40,7 +41,8 @@ class Vehiculo(Base):
         "SuscripcionMensual",
         back_populates="vehiculo"
     )
-# modelo de estandia xd
+
+# modelo de estadia
 
 class Estadia(Base):
     __tablename__ = "estadias"
@@ -58,6 +60,12 @@ class Estadia(Base):
     salida = Column(DateTime, nullable=True)
 
     modalidad = Column(String(10), nullable=False)
+
+    # True cuando la estadía queda cubierta por una suscripción mensual vigente
+    cubierto_por_mensual = Column(Boolean, nullable=False, default=False)
+
+    # Se llena al registrar la salida
+    monto_cobrado = Column(Integer, nullable=True)
 
     vehiculo = relationship(
         "Vehiculo",
@@ -81,15 +89,15 @@ class Estadia(Base):
             name="ck_estadia_modalidad"
         ),
 
-                Index(
-                    "uq_estadia_activa_vehiculo",
-                    "vehiculo_id",
-                    unique=True,
-                    sqlite_where=text("salida IS NULL")
+        Index(
+            "uq_estadia_activa_vehiculo",
+            "vehiculo_id",
+            unique=True,
+            sqlite_where=text("salida IS NULL")
         ),
     )
-# modelo de mensualidad 
 
+# modelo de suscripcion mensual
 
 class SuscripcionMensual(Base):
     __tablename__ = "suscripciones_mensuales"
@@ -105,6 +113,9 @@ class SuscripcionMensual(Base):
     inicio = Column(DateTime, nullable=False)
 
     termino = Column(DateTime, nullable=False)
+
+    # Monto abonado al contratar la suscripción
+    monto_pagado = Column(Integer, nullable=False, default=0)
 
     vehiculo = relationship(
         "Vehiculo",
@@ -129,7 +140,8 @@ class SuscripcionMensual(Base):
             name="ck_suscripcion_duracion"
         ),
     )
-# mdelo de pago ahora si kdjfkdjf
+
+# modelo de pago
 
 class Pago(Base):
     __tablename__ = "pagos"
