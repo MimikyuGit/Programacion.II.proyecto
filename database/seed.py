@@ -48,9 +48,12 @@ def generar_datos():
                 fecha - timedelta(hours=1)
             )
 
+            e1.cubierto_por_mensual = False
+            e1.monto_cobrado = 1800
+
             crear_pago(
                 sesion,
-                importe=3000,
+                importe=1800,
                 fecha=e1.salida,
                 modalidad="minuto",
                 estadia_id=e1.id
@@ -80,9 +83,12 @@ def generar_datos():
                 fecha - timedelta(days=1)
             )
 
+            e2.cubierto_por_mensual = False
+            e2.monto_cobrado = 12000
+
             crear_pago(
                 sesion,
-                importe=5000,
+                importe=12000,
                 fecha=e2.salida,
                 modalidad="diario",
                 estadia_id=e2.id
@@ -105,9 +111,11 @@ def generar_datos():
                 fecha - timedelta(days=5)
             )
 
+            suscripcion.monto_pagado = 85000
+
             crear_pago(
                 sesion,
-                importe=40000,
+                importe=85000,
                 fecha=suscripcion.inicio,
                 modalidad="mensual",
                 suscripcion_id=suscripcion.id
@@ -126,6 +134,9 @@ def generar_datos():
                 fecha - timedelta(hours=1)
             )
 
+            e3.cubierto_por_mensual = True
+            e3.monto_cobrado = 0
+
         # Vehiculo actualmente estacionado
 
         if buscar_vehiculo(sesion, "NPQR44") is None:
@@ -137,12 +148,15 @@ def generar_datos():
                 "ana@ejemplo.cl"
             )
 
-            crear_estadia(
+            e4 = crear_estadia(
                 sesion,
                 v4.id,
                 fecha - timedelta(minutes=30),
                 "minuto"
             )
+
+            e4.cubierto_por_mensual = False
+            e4.monto_cobrado = None
 
     print("Datos de ejemplo generados correctamente.")
 
