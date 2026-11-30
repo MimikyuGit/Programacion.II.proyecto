@@ -48,6 +48,35 @@ python main.py
 
 La primera ejecución crea una base vacía. Para reproducir el ejemplo, registra `ABCD12` con responsable `Ana Pérez` y teléfono `912345678`, y `EFGH34` con responsable `Luis Soto` y teléfono `922222222`. Puedes hacerlo desde el formulario de registro. Después busca una patente con **Buscar** o Enter.
 
+### Base de datos y almacenamiento
+
+SQLite almacena la información en `database/estacionamiento.db`. SQLAlchemy representa las tablas mediante objetos de Python y administra las sesiones del ORM. La aplicación crea las tablas al iniciar y conserva los datos al cerrar. No se requiere un servidor externo.
+
+Para inicializar las tablas manualmente desde la raíz, ejecuta lo siguiente.
+
+```powershell
+python -c "from database.conexion import inicializar_bd; inicializar_bd()"
+```
+
+La base local se excluye de GitHub. Si ya tienes una base con una estructura antigua, respáldala antes de actualizar su esquema o preparar una base nueva de prueba. Crear las tablas con `create_all` conserva las tablas existentes y no modifica automáticamente su estructura.
+
+### Generar datos de ejemplo
+
+```powershell
+python -m database.seed
+```
+
+El seed crea las tablas cuando hace falta y prepara los siguientes registros. Revisa estas patentes en la interfaz después de ejecutarlo.
+
+| Patente | Datos de ejemplo |
+| --- | --- |
+| `ABCD11` | Estadía finalizada de 60 minutos y pago de $1.800. |
+| `EFGH22` | Estadía finalizada de 24 horas y pago de $12.000. |
+| `JKLM33` | Suscripción mensual por $85.000 y estadía cubierta finalizada por $0. |
+| `NPQR44` | Estadía por minuto activa. |
+
+El comando comprueba la existencia de cada patente para evitar duplicaciones al repetirlo. En una base vacía genera 4 vehículos, 4 estadías, 1 suscripción y 3 pagos, con una recaudación de $98.800. Las fechas se calculan a partir del momento de ejecución. Si cambian las tarifas del servicio, también deben revisarse los importes del seed. Las patentes del ejemplo manual anterior son distintas a las del seed.
+
 También puedes ejecutar `python -m ui.app` o `python -m ui.busqueda`. Los tres comandos abren la aplicación con SQLite. La pestaña **Operaciones** permite buscar, registrar, ingresar y retirar vehículos. El botón **Suscripción mensual** abre su formulario. La barra vertical permite recorrer las operaciones en ventanas pequeñas.
 
 | Patente | Resultado esperado |
@@ -107,7 +136,26 @@ Las suscripciones y sus pagos de contratación se guardan en SQLite y aparecen e
 
 ### Verificar la interfaz
 
-Desde la raíz, con el entorno activado, ejecuta `python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py -q`. El último resultado fue 39 pruebas aprobadas. Las pruebas de interfaz necesitan una sesión gráfica con Tkinter disponible. Comprueban registro y búsqueda, ingreso y salida, suscripción, errores, filtros, persistencia al reabrir y reversión de una salida si falla su pago. Los datos se generan en memoria o en bases SQLite temporales.
+Desde la raíz, con el entorno activado, puedes ejecutar las diez pruebas de persistencia y reportes de Benjamín con este comando.
+
+```powershell
+python -m pytest tests/test_persistencia_y_reportes.py -v
+```
+
+Para ejecutar todas las pruebas, incluidas las de dominio cuyo archivo se llama `casos_verificacion.py`, utiliza lo siguiente.
+
+```powershell
+python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py tests/test_persistencia_y_reportes.py -v
+```
+
+El resultado verificado el 30 de noviembre de 2026 fue **49 pruebas aprobadas**. `python -m pytest -v` descubre los archivos `test_*.py`, pero no incorpora automáticamente `casos_verificacion.py`. Las pruebas de interfaz necesitan una sesión gráfica con Tkinter disponible. Los registros se generan en memoria o en bases SQLite temporales y no modifican `database/estacionamiento.db`.
+
+| Archivo | Pruebas |
+| --- | --- |
+| `tests/casos_verificacion.py` | 25 verificaciones de dominio y servicio. |
+| `tests/test_interfaz.py` | 10 verificaciones de Tkinter con datos en memoria. |
+| `tests/test_integracion_sqlite.py` | 4 verificaciones de interfaz y servicio con archivos SQLite temporales. |
+| `tests/test_persistencia_y_reportes.py` | 10 verificaciones de persistencia, restricciones, transacciones y reportes. |
 
 ### Módulos de la interfaz y conexión
 

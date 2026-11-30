@@ -15,6 +15,14 @@ from domain.modalidades import (
 )
 from domain.vehiculo import Vehiculo
 
+from reports.consultas import (
+    filtrar_estadias,
+    filtrar_pagos,
+    calcular_recaudacion,
+    transformar_estadias,
+    transformar_pagos,
+)
+
 
 class ReglaNegocioError(Exception):
     pass
@@ -405,4 +413,82 @@ class ServicioEstacionamiento:
                     modelo_suscripcion_cls.termino > referencia,
                 )
                 .first()
+            )
+    
+    # ------------------------------------------------------------------
+    # Reportes y programacion funcional
+    # ------------------------------------------------------------------
+
+    def consultar_estadias(
+        self,
+        patente=None,
+        desde=None,
+        hasta=None,
+        modalidad=None
+    ):
+        from database.modelos import Estadia
+
+        with self._transaccion() as session:
+
+            estadias = (
+                session.query(Estadia)
+                .options(joinedload(Estadia.vehiculo))
+                .order_by(Estadia.ingreso.desc())
+                .all()
+            )
+
+            filtradas = filtrar_estadias(
+                estadias,
+                patente=patente,
+                desde=desde,
+                hasta=hasta,
+                modalidad=modalidad
+            )
+
+            return transformar_estadias(filtradas)
+
+
+    def consultar_pagos(
+        self,
+        patente=None,
+        desde=None,
+        hasta=None,
+        modalidad=None
+    ):
+        from database.modelos import Pago
+
+        with self._transaccion() as session:
+
+            pagos = (
+                session.query(Pago)
+                .order_by(Pago.fecha.desc())
+                .all()
+            )
+
+            filtrados = filtrar_pagos(
+                pagos,
+                patente=patente,
+                desde=desde,
+                hasta=hasta,
+                modalidad=modalidad
+            )
+
+            return transformar_pagos(filtrados)
+
+
+    def consultar_recaudacion(
+        self,
+        desde=None,
+        hasta=None
+    ):
+        from database.modelos import Pago
+
+        with self._transaccion() as session:
+
+            pagos = session.query(Pago).all()
+
+            return calcular_recaudacion(
+                pagos,
+                desde=desde,
+                hasta=hasta
             )

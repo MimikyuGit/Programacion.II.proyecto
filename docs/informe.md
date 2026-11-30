@@ -2,6 +2,8 @@
 
 La integración con SQLite se completó el 29 de noviembre de 2026. Las secciones fechadas el 27 describen las pruebas previas con el servicio de ejemplo. Los resultados actuales se detallan al final.
 
+El 30 de noviembre se incorporaron también las operaciones de persistencia, los reportes, el seed y las pruebas aportadas por Benjamín Jara. El conjunto actualizado aprobó 49 pruebas.
+
 ## Salida de vehículos — 27 de noviembre de 2026
 
 Piero implementó el formulario de salida, el resumen de duración, modalidad e importe, y la actualización de vehículos presentes. Se usaron estadías en memoria y las clases de cobro del dominio de Vixo.
@@ -80,3 +82,34 @@ Se ejecutó `python -m pytest tests/test_interfaz.py tests/casos_verificacion.py
 | Error al guardar el pago de una salida | Se revierte la salida y la estadía permanece activa, sin pago parcial. |
 
 Las pruebas SQLite usan archivos temporales y las verificaciones de dominio usan bases en memoria. El servicio de ejemplo se conserva para probar la interfaz independientemente de la persistencia. Los tres comandos de ejecución documentados utilizan el servicio real.
+
+## Base de datos, persistencia y reportes — aporte de Benjamín Jara
+
+Benjamín desarrolló la conexión y los modelos ORM, y posteriormente incorporó operaciones de persistencia, funciones de reportes, datos de ejemplo y diez pruebas. Sus aportes están en la rama `benja` y fueron integrados en `main`. La compatibilidad entre servicio, modelos e interfaz se completó mediante los aportes del equipo.
+
+SQLite guarda el archivo `database/estacionamiento.db`. SQLAlchemy permite representar vehículos, estadías, suscripciones y pagos como objetos, con claves primarias, claves foráneas y relaciones. La patente es única. El índice de estadías activas impide dos ingresos simultáneos del mismo vehículo. Las restricciones validan fechas, modalidades, importes positivos y el origen de cada pago. Un pago se asocia a una estadía o a una suscripción. La superposición de suscripciones se verifica en las operaciones y el servicio.
+
+`database/operaciones.py` recibe sesiones SQLAlchemy y ofrece funciones para crear y consultar vehículos, actualizar sus contactos, registrar y cerrar estadías, consultar presentes, crear suscripciones y registrar pagos. Sus llamadas pueden agruparse dentro de una transacción. `flush()` envía los cambios pendientes, `commit()` confirma y `rollback()` revierte los cambios sin confirmar. Esto permite que una salida y su pago, o una suscripción y su pago, se guarden íntegramente.
+
+En `reports/consultas.py`, Benjamín añadió filtros de estadías y pagos, recaudación total y por modalidad y transformaciones a diccionarios con `map`. Las funciones emplean `filter`, `lambda` y `reduce`. El módulo conserva también las funciones que usa el adaptador de la interfaz para sus estructuras de datos. Los reportes parten de pagos y los filtros por período usan su fecha de registro. Las funciones de procesamiento reciben los datos y los criterios explícitamente y no ejecutan consultas SQL ni modifican los registros recibidos. Las relaciones ORM que se procesan se obtienen dentro de la sesión correspondiente.
+
+## Verificación de persistencia y datos de ejemplo — 30 de noviembre de 2026
+
+Se ejecutó `python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py tests/test_persistencia_y_reportes.py -q -p no:cacheprovider`. El resultado fue **49 pruebas aprobadas**, incluidas las diez nuevas de Benjamín. Las bases utilizadas son temporales o están en memoria y no modifican los datos de la aplicación.
+
+| Prueba de Benjamín | Resultado esperado y obtenido |
+| --- | --- |
+| Ingreso duplicado | La restricción rechaza el segundo ingreso y conserva una estadía activa. |
+| Persistencia | Una conexión nueva recupera el vehículo y su estadía. |
+| Recaudación mensual | Varias estadías cubiertas conservan un solo pago mensual. |
+| Fallo del pago de una salida | La transacción conserva la estadía activa, sin pago parcial. |
+| Fallo del pago de una suscripción | Se revierten la suscripción y el pago. |
+| Pago mensual duplicado | La restricción rechaza el segundo pago. |
+| Suscripción superpuesta | Se rechaza el período superpuesto. |
+| Vigencia | Se incluye el inicio y se excluye el término de los 30 días. |
+| Filtros y recaudación | Patente, fechas y modalidades seleccionan los pagos esperados. |
+| Recaudación vacía | El total y todas las modalidades devuelven cero. |
+
+El seed se ejecuta con `python -m database.seed`. Se comprobó su entrada como módulo dos veces, redirigiendo la conexión a un archivo SQLite temporal. Ambas ejecuciones dejaron 4 vehículos, 4 estadías, 1 suscripción y 3 pagos. La interfaz recuperó un vehículo presente y una recaudación de $98.800. Los ejemplos corresponden a un pago por minuto de $1.800, uno diario de $12.000 y uno mensual de $85.000. La estadía mensual finaliza por $0. Los importes coinciden con las tarifas actuales del servicio.
+
+El comando completo reproducible es `python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py tests/test_persistencia_y_reportes.py -v`. Se menciona expresamente el archivo de dominio porque su nombre no coincide con el patrón de descubrimiento automático de pytest.
