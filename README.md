@@ -148,7 +148,7 @@ Para ejecutar todas las pruebas, incluidas las de dominio cuyo archivo se llama 
 python -m pytest tests/test_interfaz.py tests/casos_verificacion.py tests/test_integracion_sqlite.py tests/test_persistencia_y_reportes.py -v
 ```
 
-El resultado verificado el 30 de noviembre de 2026 fue **49 pruebas aprobadas**. `python -m pytest -v` descubre los archivos `test_*.py`, pero no incorpora automáticamente `casos_verificacion.py`. Las pruebas de interfaz necesitan una sesión gráfica con Tkinter disponible. Los registros se generan en memoria o en bases SQLite temporales y no modifican `database/estacionamiento.db`.
+El resultado verificado el 30 de noviembre de 2026 fue **49 pruebas aprobadas**. También puedes ejecutar `python -m pytest -v`. La configuración de `pytest.ini` incluye tanto los archivos `test_*.py` como `casos_verificacion.py`. Las pruebas de interfaz necesitan una sesión gráfica con Tkinter disponible. Los registros se generan en memoria o en bases SQLite temporales y no modifican `database/estacionamiento.db`.
 
 | Archivo | Pruebas |
 | --- | --- |
