@@ -172,3 +172,9 @@ El resultado verificado el 30 de noviembre de 2026 fue **49 pruebas aprobadas**.
 `main.py` crea el servicio real y lo pasa a `iniciar_app`. `ServicioInterfazSQLite` ofrece `buscar_vehiculo`, `registrar_vehiculo`, `registrar_ingreso`, `listar_presentes`, `registrar_salida` y `contratar_suscripcion_mensual`, además de `consultar_estadias`, `consultar_pagos` y `consultar_recaudacion`. Las tres consultas reciben `patente`, `desde`, `hasta` y `modalidad`. Las fechas de filtro son objetos `date` o `None`, y una modalidad vacía incluye todas. `database/consultas.py` obtiene los registros mediante el ORM, y `reports/consultas.py` los filtra y calcula los totales con funciones puras y uso real de `filter`, `map`, `reduce` y `lambda`.
 
 Las estadías devueltas exponen `patente`, `fecha_ingreso`, `fecha_salida`, `modalidad` y `monto_cobrado`. Los pagos exponen `patente`, `fecha_pago`, `modalidad` y `monto`. La recaudación devuelve un diccionario con `total` y `desglose`, cuyas claves son `Por minuto`, `Diaria` y `Mensual`. Los resultados del servicio de ejemplo muestran estos campos y se usan en las pruebas. Los errores esperados pueden comunicarse mediante `ValueError` o `ReglaNegocioError`.
+
+### Diagrama de clases UML
+
+El [diagrama actualizado](docs/uml_clases.png) contiene tres vistas de la implementación integrada, correspondientes al dominio, la persistencia y la conexión entre interfaz y servicio. Muestra la abstracción, la herencia, las propiedades con getters y setters, las relaciones ORM y el adaptador de SQLite.
+
+El archivo [uml_clases.mmd](docs/uml_clases.mmd) contiene la representación editable en Mermaid. Las multiplicidades de pagos se complementan con la restricción de origen exclusivo entre estadía y suscripción.

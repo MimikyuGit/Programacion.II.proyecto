@@ -1,0 +1,158 @@
+classDiagram
+direction TB
+
+class ModalidadCobro {
+    <<abstract>>
+    -str __nombre
+    -int __tarifa
+    +str nombre
+    +int tarifa
+    #_validar_intervalo(fecha_ingreso, fecha_salida)
+    +calcular_cobro(fecha_ingreso, fecha_salida, cubierto_por_mensual) ResultadoCobro
+}
+note for ModalidadCobro "nombre y tarifa son propiedades con getter y setter. calcular_cobro es abstracto."
+class CobroPorMinuto {
+    +calcular_cobro(fecha_ingreso, fecha_salida, cubierto_por_mensual) ResultadoCobro
+}
+class CobroDiario {
+    +int SEGUNDOS_POR_DIA
+    +calcular_cobro(fecha_ingreso, fecha_salida, cubierto_por_mensual) ResultadoCobro
+}
+class CobroMensual {
+    +int DURACION_DIAS
+    +calcular_fecha_termino(fecha_inicio) datetime
+    +esta_vigente(fecha_inicio, fecha_termino, fecha_referencia) bool
+    +calcular_cobro(fecha_ingreso, fecha_salida, cubierto_por_mensual) ResultadoCobro
+}
+ModalidadCobro <|-- CobroPorMinuto
+ModalidadCobro <|-- CobroDiario
+ModalidadCobro <|-- CobroMensual
+
+class ResultadoCobro {
+    <<dataclass frozen>>
+    +str modalidad
+    +int unidades_cobradas
+    +int tarifa_unitaria
+    +int monto_total
+}
+ModalidadCobro ..> ResultadoCobro : devuelve
+
+class VehiculoDominio["domain.Vehiculo"] {
+    -str __patente
+    -str __nombre_responsable
+    -str __telefono
+    +str patente
+    +str nombre_responsable
+    +str telefono
+}
+note for VehiculoDominio "Las tres propiedades tienen getter y setter con validaciones."
+
+class ServicioEstacionamiento {
+    #_session_factory
+    #dict _modalidades
+    +registrar_vehiculo(patente, nombre_responsable, telefono)
+    +buscar_vehiculo(patente)
+    +registrar_ingreso(patente, modalidad_solicitada, fecha_ingreso)
+    +registrar_salida(patente, fecha_salida)
+    +contratar_suscripcion_mensual(patente, fecha_inicio)
+    +listar_presentes()
+    +obtener_suscripcion_vigente(patente, fecha)
+    +consultar_estadias()
+    +consultar_pagos()
+    +consultar_recaudacion()
+    #_transaccion()
+}
+class ReglaNegocioError {
+    <<exception>>
+}
+ServicioEstacionamiento o-- ModalidadCobro : utiliza tres modalidades
+ServicioEstacionamiento ..> VehiculoDominio : valida datos
+ServicioEstacionamiento ..> ReglaNegocioError : comunica errores
+
+class VehiculoORM["database.Vehiculo"] {
+    +int id
+    +str patente
+    +str responsable
+    +str contacto
+}
+class Estadia {
+    +int id
+    +int vehiculo_id
+    +datetime ingreso
+    +datetime salida
+    +str modalidad
+    +bool cubierto_por_mensual
+    +int monto_cobrado
+}
+class SuscripcionMensual {
+    +int id
+    +int vehiculo_id
+    +datetime inicio
+    +datetime termino
+    +int monto_pagado
+}
+class Pago {
+    +int id
+    +int estadia_id
+    +int suscripcion_id
+    +int importe
+    +datetime fecha
+    +str modalidad
+}
+VehiculoORM "1" -- "0..*" Estadia : estadias
+VehiculoORM "1" -- "0..*" SuscripcionMensual : suscripciones
+Estadia "0..1" -- "0..1" Pago : origen
+SuscripcionMensual "0..1" -- "0..1" Pago : origen
+note for Pago "Cada pago tiene exactamente un origen: estadia o suscripcion (xor). Claves foraneas unicas."
+note for Estadia "salida y monto_cobrado pueden ser nulos. Un indice unico parcial impide dos estadias activas por vehiculo."
+ServicioEstacionamiento ..> VehiculoORM : persiste
+ServicioEstacionamiento ..> Estadia : persiste
+ServicioEstacionamiento ..> SuscripcionMensual : persiste
+ServicioEstacionamiento ..> Pago : persiste
+
+class Aplicacion {
+    +ventana
+    +servicio
+    +actualizar_consultas()
+    +mostrar_error(tipo, error, traza)
+}
+class VentanaBusqueda {
+    +buscar()
+    +registrar()
+    +ingresar()
+    +salir()
+    +actualizar_presentes()
+}
+class VentanaSuscripcion {
+    +contratar
+    +registrar()
+}
+class VistaConsultas {
+    +servicio
+    +patente
+    +desde
+    +hasta
+    +modalidad
+    +actualizar()
+    +limpiar()
+}
+class ServicioInterfazSQLite {
+    +servicio
+    +session_factory
+    +registrar_vehiculo(patente, nombre_responsable, telefono)
+    +buscar_vehiculo(patente)
+    +registrar_ingreso(patente, modalidad_solicitada, fecha_ingreso)
+    +registrar_salida(patente, fecha_salida)
+    +contratar_suscripcion_mensual(patente, fecha_inicio)
+    +listar_presentes()
+    +consultar_estadias()
+    +consultar_pagos()
+    +consultar_recaudacion()
+}
+Aplicacion --> VentanaBusqueda : crea
+Aplicacion --> VistaConsultas : crea
+VentanaBusqueda ..> VentanaSuscripcion : abre
+VentanaBusqueda ..> ServicioInterfazSQLite : invoca operaciones
+VentanaSuscripcion ..> ServicioInterfazSQLite : contrata
+VistaConsultas ..> ServicioInterfazSQLite : consulta
+ServicioInterfazSQLite --> ServicioEstacionamiento : delega reglas
